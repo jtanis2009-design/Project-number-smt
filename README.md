@@ -7,7 +7,9 @@ names, move names and sprites all come from the FAL125 Character Book.
 Open `index.html` in a browser. It needs the `img/` folder next to it.
 
 ## Version 5
-- 32 fighters. Maw replaced Parda; Reflux joined (Time Stop). Reflux, Eyianix and Lycion's Rage Form
+- 36 fighters (final roster, 3 rows of 12): Hole (Devil Form), Ghost (Save File), Demure (Four Seasons)
+  and Ano (Metal Bending) joined.
+- Earlier: 32 fighters. Maw replaced Parda; Reflux joined (Time Stop). Reflux, Eyianix and Lycion's Rage Form
   use the new FAL125 V309/V310 sprites.
 - Earlier: 31 fighters in 3 rows of 11. Clown.x25 has a short health bar and splits into his two mini
   forms (the armour and the doll) on his first knockout each round. Also: Rainbow Ripper, Gloom, Dollion, Vein Ripper, Stitchheart, Glitch, Hush,

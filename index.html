@@ -1771,8 +1771,182 @@ const ROSTER = {
       super: 'Time Stop: everything stops except Reflux for 2 seconds (his hits do a bit less while time is stopped). His body rewinds a little of the damage he just took. Spends 3 Blood.'
     }
   }
+,
+  hole: {
+    name: 'Hole', id: '0115', type: 'Human', ability: 'Trypophobia', color: '#3fb8b0',
+    style: 'Two forms', stats: { hp: 3, pow: 3, spd: 4 },
+    blurb: 'A 16-year-old who was dead afraid of holes until a bully pushed him into one. Now he digs holes through people and through the floor, and passes his fear on. Push him too far and the Devil Form comes out.',
+    hp: 1060, walk: 4.9, jumpV: 17.5, drawH: 232, bw: 82, bh: 200, reach: 150, devilImg: true,
+    meter: { name: 'DEVIL', max: 100 },
+    passive(f, o) {
+      if (G.phase !== 'fight' || f.state === 'ko') return;
+      if (!f.devil) { f.meterV = Math.min(100, f.meterV + 0.05); if ((f.hp < f.d.hp * 0.4 || f.meterV >= 100) && !f.devilUsed) holeDevil(f); }
+      else if (G.frame % 4 === 0) spark(f.x + rand(-60, 60), f.y - rand(10, 120), '#7a1a1a', 3, 18, null, -2);
+    },
+    onHurt(f, dmg) { if (!f.devil) f.meterV = Math.min(100, f.meterV + dmg * 0.12); },
+    walkMul: f => f.devil ? 1.25 : 1, dmgMul: f => f.devil ? 1.35 : 1,
+    aiFar(f) { return f.cd === 0 && Math.random() < 0.35 ? 'special' : null; },
+    moves: {
+      light: { name: 'Bore', s: 5, a: 4, r: 10, x: 15, y: -175, w: 130, h: 95, dmg: 44, stun: 17, kb: 5,
+        onHit(f, o) { o.holes = Math.min(5, (o.holes || 0) + 1); } },
+      heavy: { name: 'Dig Through', s: 12, a: 6, r: 18, x: 5, y: -190, w: 150, h: 120, dmg: 66, stun: 23, kb: 9, heavy: true,
+        dyn: (a, f) => ({ dmg: 66 + 14 * (G.p[f.side ^ 1].holes || 0) }), onHit(f, o) { if (o.holes) pop(o, 'DUG THROUGH', '#3fb8b0'); o.holes = 0; } },
+      special: { name: 'Phobia', s: 12, a: 1, r: 18, cd: 120, special: true,
+        pick: f => f.devil ? ROSTER.hole.holeTravel : null,
+        frame(f, o, a) { if (a.t === 12) { shoot(f, { dmg: 26, r: 22, vx: 11, y: -150, color: '#3fb8b0', kind: 'holes', onHit: (x, y) => { y.feared = 180; pop(y, 'TRYPOPHOBIA', '#3fb8b0'); } }); sfx('beam'); } } },
+      super: { name: 'Pocket Dimension', s: 14, hold: true, super: true, unblock: true,
+        frame(f, o, a) {
+          f.inv = 2;
+          if (a.t === 14) { G.fx.push({ type: 'pit', x: o.x, t: 60, max: 60 }); o.lock = 70; o.hidden = true; sfx('beamBig'); pop(o, 'POCKET DIMENSION', '#3fb8b0'); }
+          if (a.t > 14 && a.t < 74 && a.t % 12 === 2) { o.hidden = true; applyDmg(o, 22); }
+          if (a.t === 74) { o.hidden = false; o.y = GROUND - 320; o.vy = 4; o.lock = 0; landHit(f, o, { dmg: 70, stun: 36, kb: 6, unblock: true, super: true }); shake(14); }
+          if (a.t > 90) f.atk = null;
+        } }
+    },
+    holeTravel: { name: 'Hole Travel', s: 8, a: 4, r: 16, x: 10, y: -150, w: 150, h: 120, dmg: 70, stun: 24, kb: 9, cd: 70, special: true,
+      frame(f, o, a) {
+        if (a.t < 8) f.inv = 2;
+        if (a.t === 6) { G.fx.push({ type: 'pit', x: f.x, t: 20, max: 20 }); const side = Math.sign(f.x - o.x) || -1; f.x = clamp(o.x - side * 115, LEFT + f.d.bw / 2, RIGHT - f.d.bw / 2); f.face = Math.sign(o.x - f.x) || f.face; G.fx.push({ type: 'pit', x: f.x, t: 20, max: 20 }); sfx('dash'); }
+      } },
+    moveText: {
+      passive: ['Devil Form', 'Taking damage fills DEVIL. When it is full, or Hole drops under 40% health, he turns into his Devil Form for the rest of the round: 35% more damage, 25% faster, and Hole Travel.'],
+      light: 'Bore: digs a hole into the enemy (up to 5 holes).', heavy: 'Dig Through: tears through every hole in the enemy. Much stronger with more holes.',
+      special: 'Phobia: throws his fear of holes at the enemy. Feared enemies walk slower and hit 20% weaker for 3 seconds. In Devil Form: Hole Travel, dropping into a hole and popping out behind the enemy.',
+      super: 'Pocket Dimension: a hole opens under the enemy and swallows them for a second, then spits them out from above.'
+    }
+  },
+  ghost: {
+    name: 'Ghost', id: '0072', type: 'Virtual', ability: 'Save File', color: '#ff3fa0',
+    style: 'Rewinder', stats: { hp: 3, pow: 2, spd: 4 },
+    blurb: 'Dead media made into a person. Ghost can Save her file and Load it later: her health and her place go back to where they were. Dead Air records you, and every time she hits you she heals.',
+    hp: 1080, walk: 5.0, jumpV: 18, drawH: 232, bw: 82, bh: 198, reach: 150,
+    meter: { name: 'SAVE', max: 100 },
+    passive(f) { f.meterV = f.save ? Math.round(100 * f.save.hp / f.d.hp) : 0; if (f.save && G.frame - f.save.at > 600) { f.save = null; pop(f, 'SAVE CORRUPTED', '#ff3fa0'); } },
+    onDeal(f, d, dmg) { if (d.recorded > 0) { const h = Math.round(dmg * 0.4); f.hp = Math.min(f.d.hp, f.hp + h); } },
+    aiFar(f) { return f.cd === 0 && (!f.save || f.hp < f.save.hp - 120) && Math.random() < 0.4 ? 'special' : null; },
+    moves: {
+      light: { name: 'Static Scratch', s: 5, a: 4, r: 10, x: 15, y: -175, w: 135, h: 95, dmg: 50, stun: 17, kb: 5 },
+      heavy: { name: 'Dead Air', s: 12, a: 6, r: 18, x: 5, y: -190, w: 150, h: 120, dmg: 72, stun: 23, kb: 9, heavy: true,
+        onHit(f, o) { o.recorded = 300; pop(o, 'RECORDED', '#ff3fa0'); } },
+      special: { name: 'Save File', s: 6, a: 0, r: 10, cd: 40, special: true, cond: f => !f.save || f.hp < f.save.hp - 40, failText: 'NOTHING TO LOAD',
+        frame(f, o, a) {
+          if (a.t !== 6) return;
+          if (!f.save) { f.save = { hp: f.hp, x: f.x, at: G.frame }; pop(f, 'SAVED', '#ff3fa0'); sfx('bell'); G.fx.push({ type: 'savefx', x: f.x, y: f.y - 120, t: 30, max: 30 }); }
+          else { G.after.push({ k: f.key, x: f.x, y: f.y, face: f.face, life: 20, img: 'idle' }); f.hp = Math.max(f.hp, f.save.hp); f.x = f.save.x; f.vy = 0; f.y = GROUND; f.save = null; f.cd = 300; f.inv = 30; pop(f, 'LOADED', '#ff3fa0'); sfx('beamBig'); G.fx.push({ type: 'savefx', x: f.x, y: f.y - 120, t: 30, max: 30 }); }
+        } },
+      super: { name: 'Dead Media', s: 16, a: 1, r: 24, super: true, unblock: true,
+        frame(f, o, a) {
+          if (a.t === 16) { G.fx.push({ type: 'staticfx', t: 30, max: 30 }); sfx('boom'); shake(10);
+            if (o.state !== 'ko') { landHit(f, o, { dmg: 120, stun: 34, kb: 10, unblock: true, super: true }); o.recorded = 360; o.sup = Math.max(0, o.sup - 35); }
+            f.save = { hp: Math.max(f.hp, f.save ? f.save.hp : 0), x: f.x, at: G.frame }; pop(f, 'AUTOSAVE', '#ff3fa0'); }
+        } }
+    },
+    moveText: {
+      passive: ['Save', 'The SAVE bar shows the health in her save. A save goes corrupt after 10 seconds.'],
+      light: 'Static Scratch: a quick hit.', heavy: 'Dead Air: records the enemy for 5 seconds. While recorded, every hit Ghost lands on them heals her 40% of the damage.',
+      special: 'Save File: press once to Save her health and place. Press again to Load: she jumps back there with her saved health (if it was higher). After a Load she is untouchable for half a second and can not save again for 5 seconds.',
+      super: 'Dead Media: a burst of static that hits anywhere, records the enemy, deletes part of their super bar, and autosaves her.'
+    }
+  },
+  demure: {
+    name: 'Demure', id: '0104', type: 'Human', ability: "Nature's Call", color: '#7ac24a',
+    style: 'Seasons', stats: { hp: 3, pow: 3, spd: 4 },
+    blurb: 'Smells of grass and forest, with moss over half his face and a bloody knife. The seasons turn around him: every few seconds Spring becomes Summer, then Autumn, then Winter, and his knife and his Call change with them.',
+    hp: 1040, walk: 4.9, jumpV: 17.5, drawH: 232, bw: 80, bh: 200, reach: 150,
+    meter: { name: 'SEASON', max: 4, pips: true },
+    passive(f) {
+      if (G.phase === 'fight' && f.state !== 'ko' && ++f.seasonT >= 300) { f.seasonT = 0; f.season = (f.season + 1) % 4; pop(f, SEASONS[f.season].toUpperCase(), SEASON_COL[f.season]); }
+      f.meterV = f.season + 1;
+      if (G.frame % 6 === 0) spark(f.x + rand(-60, 60), f.y - rand(120, 240), SEASON_COL[f.season], 3, 40, null, f.season === 3 ? 1 : f.season === 2 ? 1.5 : -0.5);
+    },
+    dmgMul: f => f.season === 1 ? 1.3 : 1,
+    aiFar(f) { return f.cd === 0 && Math.random() < 0.3 ? 'special' : null; },
+    moves: {
+      light: { name: 'Knife', s: 5, a: 4, r: 10, x: 15, y: -175, w: 130, h: 95, dmg: 46, stun: 17, kb: 5,
+        onHit(f, o) { seasonHit(f, o, 46); } },
+      heavy: { name: 'Out of Season', s: 12, a: 6, r: 18, x: 5, y: -190, w: 150, h: 120, dmg: 72, stun: 23, kb: 9, heavy: true,
+        onHit(f, o) { seasonHit(f, o, 72); f.season = (f.season + 1) % 4; f.seasonT = 0; pop(f, SEASONS[f.season].toUpperCase(), SEASON_COL[f.season]); } },
+      special: { name: "Nature's Call", s: 12, a: 1, r: 18, cd: 80, special: true,
+        frame(f, o, a) {
+          if (a.t !== 12) return;
+          ring(f.x, f.y - 100, 300, SEASON_COL[f.season]); sfx('beam');
+          if (o.state !== 'ko' && Math.abs(o.x - f.x) < 300 && Math.abs(o.y - f.y) < 220) {
+            const r = landHit(f, o, { dmg: f.season === 1 ? 70 : 45, stun: 20, kb: 6, special: true });
+            if (r && r !== 'parry') { if (f.season === 0) { o.lock = Math.max(o.lock, 50); pop(o, 'ROOTED', '#7ac24a'); } else if (f.season === 1) o.burn = Math.max(o.burn, 150); else if (f.season === 2) { o.rot = 240; pop(o, 'ROTTING', '#b8742a'); } else { o.slow = Math.max(o.slow, 200); pop(o, 'SLOWED', '#9fd4ff'); } }
+          }
+        } },
+      super: { name: 'Turn of the Year', s: 16, hold: true, super: true, unblock: true,
+        frame(f, o, a) {
+          f.inv = 2; if (a.t < 16) return;
+          if ((a.t - 16) % 12 === 0 && a.t <= 16 + 36 && o.state !== 'ko') {
+            const s = ((a.t - 16) / 12 + f.season) % 4, last = a.t === 16 + 36; f.season = s; o.lock = last ? 0 : 16;
+            ring(o.x, o.y - 110, 140, SEASON_COL[s]); pop(f, SEASONS[s].toUpperCase(), SEASON_COL[s]);
+            const r = landHit(f, o, { dmg: last ? 70 : 40, stun: 28, kb: last ? 14 : 0, launch: last ? 9 : 0, unblock: true, super: true }); if (r) seasonHit(f, o, 40);
+          }
+          if (a.t > 16 + 50) f.atk = null;
+        } }
+    },
+    moveText: {
+      passive: ['Four Seasons', 'Every 5 seconds the season turns: Spring (his hits heal him), Summer (30% more damage), Autumn (hits make you bleed), Winter (hits Slow you). Every round starts in Spring.'],
+      light: 'Knife: a bloody knife, with the season’s effect.', heavy: 'Out of Season: a heavy cut with the season’s effect, then skips to the next season.',
+      special: "Nature's Call: a ring around him. Spring roots you in place, Summer burns, Autumn makes you Rot (you take 25% more damage), Winter Slows.",
+      super: 'Turn of the Year: four cuts, one for each season, with every season’s effect.'
+    }
+  },
+  ano: {
+    name: 'Ano', id: '0118', type: 'Human', ability: 'Metal Bending', color: '#b07ae8',
+    style: 'Metal bender', stats: { hp: 4, pow: 2, spd: 3 },
+    blurb: 'An enigma: extremely peaceful, with free access through Fal-125, and good friends with Lycion and Gloom. He can bend metal any way he wants, but if he uses it too much his brain short-circuits for a little.',
+    hp: 1260, walk: 4.7, jumpV: 17, drawH: 232, bw: 86, bh: 200, reach: 150,
+    meter: { name: 'STRAIN', max: 5, pips: true },
+    passive(f, o) {
+      if (G.phase === 'fight' && f.state !== 'ko' && f.meterV > 0 && ++f.strainT >= 140) { f.strainT = 0; f.meterV--; }
+      if (f.meterV >= 5 && f.state !== 'ko') { f.meterV = 0; f.strainT = 0; f.atk = null; f.hitstun = 45; f.state = 'hit'; pop(f, 'SHORT CIRCUIT', '#b07ae8'); sfx('break'); burst(f.x, f.y - f.d.bh, '#c8b4ff', 18); }
+      if (f.plate > 0) f.plate--;
+      if (o.key === 'gloom') o.calm = true;
+    },
+    reduce(f, dmg) { return f.plate > 0 ? Math.round(dmg * 0.55) : dmg; },
+    aiFar(f) { return f.meterV < 3 && f.cd === 0 && !G.walls.some(w => w.owner === f) && Math.random() < 0.35 ? 'special' : (f.meterV < 4 && Math.random() < 0.3 ? 'heavy' : null); },
+    moves: {
+      light: { name: 'Claw', s: 5, a: 4, r: 10, x: 15, y: -175, w: 135, h: 95, dmg: 50, stun: 17, kb: 5 },
+      heavy: { name: 'Rebar', s: 12, a: 1, r: 16, heavy: true,
+        cond: f => f.meterV <= 3, alt: { name: 'Metal Swipe', s: 10, a: 5, r: 16, x: 10, y: -190, w: 150, h: 115, dmg: 80, stun: 22, kb: 9, heavy: true },
+        frame(f, o, a) { if (a.t === 12) { f.meterV++; f.strainT = 0; shoot(f, { dmg: 72, r: 16, vx: 16, y: -150, color: '#b0b8c0', kind: 'rebar', stun: 24, kb: 9 }); sfx('whoosh'); } } },
+      special: { name: 'Metal Wall', s: 12, a: 0, r: 14, cd: 90, special: true, cond: f => f.meterV <= 2, failText: 'TOO MUCH STRAIN',
+        frame(f, o, a) {
+          if (a.t !== 12) return;
+          f.meterV += 2; f.strainT = 0; f.plate = 180; pop(f, 'METAL BRACE', '#b07ae8');
+          for (const w of G.walls) if (w.owner === f) w.t = 0;
+          const wx = clamp(f.x + f.face * 150, LEFT + 30, RIGHT - 30); G.walls.push({ owner: f, x: wx, t: 420, max: 420, hp: 4, metal: true }); sfx('charge');
+          if (o.state !== 'ko' && Math.abs(o.x - wx) < o.d.bw / 2 + 20 && o.grounded) landHit(f, o, { dmg: 45, stun: 24, kb: 14, special: true });
+        } },
+      super: { name: 'Iron Sanctuary', s: 16, a: 1, r: 26, super: true, unblock: true,
+        frame(f, o, a) {
+          if (a.t === 16) { f.plate = 360; f.meterV = 0; pop(f, 'IRON SANCTUARY', '#b07ae8'); sfx('boom'); shake(10);
+            for (const s2 of [-1, 1]) G.walls.push({ owner: f, x: clamp(o.x + s2 * 90, LEFT + 20, RIGHT - 20), t: 200, max: 200, hp: 6, metal: true });
+            if (o.state !== 'ko') { landHit(f, o, { dmg: 110, stun: 40, kb: 0, unblock: true, super: true }); o.lock = 50; pop(o, 'CAGED', '#b07ae8'); } }
+        } }
+    },
+    moveText: {
+      passive: ['Strain', 'Every metal move adds Strain (Rebar +1, Metal Wall +2). It wears off over time. Near the limit he holds back: Rebar becomes a Metal Swipe and the wall waits. At 5 Strain his brain short-circuits and he is stunned for a moment. Gloom stays calm around him.'],
+      light: 'Claw: a quick swipe.', heavy: 'Rebar: throws a bent metal bar. +1 Strain.',
+      special: 'Metal Wall: bends a metal wall in front of him (blocks the enemy and their shots, 4 hits to break) and braces himself (45% less damage for 3 seconds). +2 Strain.',
+      super: 'Iron Sanctuary: cages the enemy between two metal walls, hits them through blocks and braces him for 6 seconds. Clears his Strain.'
+    }
+  }
 
 };
+const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'], SEASON_COL = ['#7ac24a', '#ffb33a', '#c8742a', '#bfe6ff'];
+function seasonHit(f, o, d) {
+  if (o.state === 'ko') return;
+  if (f.season === 0) { const h = Math.round(d * 0.3); f.hp = Math.min(f.d.hp, f.hp + h); }
+  else if (f.season === 2) o.bleed = Math.max(o.bleed, 150);
+  else if (f.season === 3) o.slow = Math.max(o.slow, 100);
+}
+function holeDevil(f) {
+  f.devil = true; f.devilUsed = true; f.meterV = 100; f.atk = null; f.inv = 40;
+  pop(f, 'DEVIL FORM', '#c83a3a'); burst(f.x, f.y - 100, '#7a1a1a', 30); burst(f.x, f.y - 100, '#3fb8b0', 16); shake(16); sfx('boom'); G.stop = Math.max(G.stop, 16);
+}
 const GAGS = ['Banana Peel', 'Cream Pie', 'Boxing Glove', 'Bomb', 'Anvil Drop'];
 const KEYS = Object.keys(ROSTER);
 
@@ -1784,6 +1958,7 @@ function loadImages() {
     IMG[k] = {};
     const poses = [['idle', ''], ['atk', '_atk'], ['ko', '_ko'], ['block', '_block']];
     if (ROSTER[k].rageImg) poses.push(['rage', '_rage'], ['rageAtk', '_rage_atk'], ['rageKo', '_rage_ko']);
+    if (ROSTER[k].devilImg) poses.push(['devil', '_devil']);
     if (ROSTER[k].splitImg) poses.push(['splitA', '_splita'], ['splitB', '_splitb']);
     for (const [slot, suf] of poses) {
       const im = new Image(); im.decoding = 'async'; im.src = `img/${k}${suf}.webp`;
@@ -1822,6 +1997,10 @@ const FAL_SKINS = {
   walker: [['Frostbitten', 'hue-rotate(-20deg) saturate(.8) brightness(1.15)'], ['Bloodied Parka', 'hue-rotate(140deg) saturate(1.5)']],
   maw: [['Ripe Banana', 'sepia(1) saturate(4) hue-rotate(10deg)'], ['Cold Spiral', 'hue-rotate(160deg) saturate(1.3)']],
   reflux: [['Blood Moon', 'hue-rotate(-100deg) saturate(1.3)'], ['Pale Lord', 'hue-rotate(60deg) saturate(.5) brightness(1.2)']],
+  hole: [['Red Scarf', 'hue-rotate(160deg) saturate(1.2)'], ['Old Photo', 'sepia(.8) saturate(.6)']],
+  ghost: [['Dead Channel', 'hue-rotate(60deg) saturate(1.2)'], ['Glitch Pink', 'hue-rotate(-40deg) saturate(1.4) brightness(1.05)']],
+  demure: [['Dead of Winter', 'hue-rotate(150deg) saturate(.7) brightness(1.1)'], ['Late Autumn', 'hue-rotate(-50deg) saturate(1.3)']],
+  ano: [['Green Mask', 'hue-rotate(-120deg) saturate(1.1)'], ['Rust', 'sepia(.8) saturate(.8) hue-rotate(-10deg)']],
   uquna: [['Blood Hell', 'sepia(1) hue-rotate(-30deg) saturate(3)'], ['Negative', 'invert(1) hue-rotate(180deg)']],
   marrowline: [['Gunmetal', 'saturate(.35) brightness(1.15)'], ['Field Grey', 'sepia(.45) hue-rotate(45deg) saturate(.8)']]
 };
@@ -2060,6 +2239,7 @@ class Fighter {
     this.evil = 0; this.copying = false; this.inPool = null; this.lookAway = false;
     this.swallow = 0; this.reversed = 0; this.mirror = 0; this.spotted = 0; this.eyes = null; this.eyeT = 0;
     this.grey = 0; this.dolled = 0; this.webbed = 0; this.puppet = 0; this.puppeteer = null; this.tether = 0; this.tetherTo = null; this.lag = 0; this.lagState = null;
+    this.devil = false; this.devilUsed = false; this.holes = 0; this.feared = 0; this.save = null; this.recorded = 0; this.season = 0; this.seasonT = 0; this.rot = 0; this.plate = 0; this.strainT = 0;
     this.spite = 0; this.feast = 0; this.snapAt = 0; this.blur = 0; this.biteX2 = false; this.takenRecent = 0;
     this.split = false; this.splitUsed = false; this.holdHands = 0; this.dollOut = false;
     this.breach = 0; this.seamed = 0; this.parka = 0; this.stepT = 0;
@@ -2068,8 +2248,8 @@ class Fighter {
   }
   get grounded() { return this.y >= GROUND - 0.5 && this.vy >= 0; }
   box() { return { x: this.x - this.d.bw / 2, y: this.y - this.d.bh, w: this.d.bw, h: this.d.bh }; }
-  walkSpeed() { return this.d.walk * (this.d.walkMul ? this.d.walkMul(this) : 1) * (this.slow > 0 ? 0.6 : 1) * (this.rage > 0 ? 1.3 : 1) * (G.hzFast > 0 ? 1.4 : 1); }
-  dmgMul() { return (this.d.dmgMul ? this.d.dmgMul(this) : 1) * (this.rage > 0 ? 1.45 : 1) * (this.buffNext > 0 ? 1.5 : 1) * (this.grey > 0 ? 0.85 : 1) * (this.seamed > 0 ? 0.85 : 1) * (this.blur > 0 ? 0.88 : 1); }
+  walkSpeed() { return this.d.walk * (this.d.walkMul ? this.d.walkMul(this) : 1) * (this.slow > 0 ? 0.6 : 1) * (this.rage > 0 ? 1.3 : 1) * (G.hzFast > 0 ? 1.4 : 1) * (this.feared > 0 ? 0.75 : 1); }
+  dmgMul() { return (this.d.dmgMul ? this.d.dmgMul(this) : 1) * (this.rage > 0 ? 1.45 : 1) * (this.buffNext > 0 ? 1.5 : 1) * (this.grey > 0 ? 0.85 : 1) * (this.seamed > 0 ? 0.85 : 1) * (this.blur > 0 ? 0.88 : 1) * (this.feared > 0 ? 0.8 : 1); }
   isBlocking() { return !(G.hzNoBlock > 0) && (this.state === 'block' || this.blockstun > 0) && this.grounded && !this.atk && this.hitstun <= 0; }
 }
 
@@ -2180,6 +2360,7 @@ function landHit(a, d, m) {
   }
   if (d.spotted > 0) dmg *= 1.15;
   if (d.lit) dmg *= 1.2;
+  if (d.rot > 0) dmg *= 1.25;
   if (d.watched > 0) dmg *= 1.2;
   if (d.seamed > 0 && a.key === 'walker') dmg *= 1.12;
   if (d.asleep > 0) { dmg *= 1.5; d.asleep = 0; d.lock = 0; pop(d, 'WOKE UP', '#e8dcc0'); }
@@ -2482,7 +2663,7 @@ function updateFighter(f, o) {
     if (f.burn % 30 === 0 && f.state !== 'ko') f.hp = Math.max(1, f.hp - 8);
     if (G.frame % 4 === 0) spark(f.x + rand(-30, 30), f.y - rand(20, f.d.bh), G.frame % 8 ? '#ff8a3a' : '#ffd23a', 4, 20, null, -3);
   }
-  for (const k of ['seal', 'claimed', 'armorT', 'parry', 'parryAuto', 'frozen', 'flat', 'buffNext', 'swallow', 'reversed', 'mirror', 'spotted', 'flip', 'seamed', 'blur', 'grey', 'dolled', 'webbed', 'puppet', 'tether', 'lag', 'asleep', 'drowsy']) if (f[k] > 0) f[k]--;
+  for (const k of ['seal', 'claimed', 'armorT', 'parry', 'parryAuto', 'frozen', 'flat', 'buffNext', 'swallow', 'reversed', 'mirror', 'spotted', 'flip', 'seamed', 'blur', 'feared', 'recorded', 'rot', 'grey', 'dolled', 'webbed', 'puppet', 'tether', 'lag', 'asleep', 'drowsy']) if (f[k] > 0) f[k]--;
   if (f.drowsy > 0) f.slow = Math.max(f.slow, 2);
   if (f.rage > 0 && --f.rage === 0) { pop(f, 'MASK ON', '#e04a8a'); f.hitstun = Math.max(f.hitstun, 30); }
   if (f.soak > 0 && !f.inPool && ++f.soakT % 300 === 0) f.soak--;
@@ -2575,7 +2756,7 @@ function aiThink(f, o) {
     else { I.block = true; ai.t = 16; }
     return;
   }
-  const superRange = { reflux: 400, maw: 260, radiant: 300, chaser: 900, ixis: 200, renku: 1400, lycion: 500, weepingangel: 1400, toon: 1400, copyright: 1400, fuja: 330, uquna: 1400, eyianix: 1400, bearer: 1400, marrowline: 1400, flick: 1400 }[f.key] ?? 1200;
+  const superRange = { hole: 1400, ghost: 1400, ano: 1400, demure: 300, reflux: 400, maw: 260, radiant: 300, chaser: 900, ixis: 200, renku: 1400, lycion: 500, weepingangel: 1400, toon: 1400, copyright: 1400, fuja: 330, uquna: 1400, eyianix: 1400, bearer: 1400, marrowline: 1400, flick: 1400 }[f.key] ?? 1200;
   const spec = f.d.moves.special;
   const canSpec = f.cd === 0 && (!spec.cond || spec.cond(f));
   if (f.sup >= 100 && dist < superRange && Math.random() < P.sup && (!['doommaster', 'glacier', 'tomb'].includes(f.key) || o.grounded) && (!['rainbowripper'].includes(f.key) || Math.sign(o.x - f.x) === f.face) && (f.key !== 'hemo' || Math.abs(o.y - f.y) < 60)) { press(I, 'super'); return; }
@@ -3273,14 +3454,18 @@ function drawFighter(f) {
   if (!o.tint && f.spiral > 0) o.tint = ['#aab2f0', 0.25 + 0.15 * Math.sin(t * 0.6)];
   if (f.lag > 0 && G.frame % 6 < 2) { o.ox = (o.ox || 0) + rand(-8, 8); if (!o.tint) o.tint = ['#ff3b3b', 0.35]; }
   if (f.hidden) return;
-  if (f.split && im.splitA && iw(im.splitA)) {
+  if (f.devil && im.devil && iw(im.devil) && f.state !== 'ko') { img = im.devil; o.baseH = ih(im.devil); f._dh = f.d.drawH * 0.88; if (f.atk) { o.ox = f.face * 18; o.rot = f.face * 0.08; } }
+  else if (f.split && im.splitA && iw(im.splitA)) {
     const B = im.splitB;
     if (!f.dollOut && B && iw(B)) drawSprite(B, f.x - f.face * 70 + Math.sin(t * 0.2) * 3, f.y - Math.abs(Math.sin(t * 0.18)) * 6, f.d.drawH * 0.62, face, { baseH: ih(B), alpha: o.alpha, tint: o.tint, ox: f.atk ? f.face * 40 : 0 });
     img = im.splitA; o.baseH = ih(im.splitA); f._dh = f.d.drawH * 0.78;
   } else f._dh = 0;
+  if (f.devil && img === im.devil) f._dh = f.d.drawH * 0.88;
   if (f.flip > 0) { const k = 'flick:inv'; if (!SKIN_CACHE[k]) { const ops = filterOps('invert(1)'); SKIN_CACHE[k] = {}; for (const sl in IMG[f.key]) SKIN_CACHE[k][sl] = recolor(IMG[f.key][sl], ops); } const inv = SKIN_CACHE[k]; img = img === im.atk ? inv.atk : img === im.ko ? inv.ko : inv.idle; o.alpha = 0.2 + 0.06 * Math.sin(t * 0.3); o.tint = null; }
   if (f.holdHands > 0 && !o.tint) o.tint = ['#f06a6a', 0.25 + 0.1 * Math.sin(t * 0.5)];
   if (f.d.atkFaceLeft && img === im.atk) face = -face;
+  if (f.plate > 0 && !o.tint) o.tint = ['#b0b8c0', 0.3];
+  if (f.key === 'demure' && !o.tint && f.season === 3) o.tint = ['#bfe6ff', 0.15];
   if (f.spite > 0 && !o.tint) o.tint = ['#ffd84a', 0.2 + 0.1 * Math.sin(t * 0.6)];
   if (f.blur > 0 && !o.tint) o.tint = ['#b8a040', 0.25];
   drawSprite(img, f.x, f.y, f._dh || f.d.drawH, face, o);
@@ -3293,6 +3478,10 @@ function drawFighter(f) {
   if (f.asleep > 0) txt('Z z', f.x + 30, f.y - f.d.bh - 30 - (G.frame % 40), 26, '#e8dcc0');
   if (f.dolled > 0 && f.state !== 'ko') txt('DOLLED', f.x, f.y - f.d.bh - 44, 15, '#a77ae8', 'center', 'body');
   if (f.lag > 0 && f.state !== 'ko') txt('LAG', f.x, f.y - f.d.bh - 24, 16, '#ff3b3b', 'center', 'body');
+  if (f.feared > 0 && f.state !== 'ko') txt('FEAR', f.x - 50, f.y - f.d.bh - 8, 14, '#3fb8b0', 'center', 'body');
+  if (f.recorded > 0 && f.state !== 'ko') txt('● REC', f.x + 50, f.y - f.d.bh - 8, 14, '#ff3fa0', 'center', 'body');
+  if (f.rot > 0 && f.state !== 'ko') txt('ROT', f.x, f.y - f.d.bh - 60, 14, '#c8742a', 'center', 'body');
+  if (f.holes > 0 && f.state !== 'ko') for (let i = 0; i < f.holes; i++) { cx.fillStyle = 'rgba(10,6,6,.85)'; cx.beginPath(); cx.arc(f.x - 20 + (i % 3) * 18, f.y - f.d.bh * 0.55 + Math.floor(i / 3) * 18, 5, 0, 7); cx.fill(); }
   if (f.seamed > 0 && f.state !== 'ko') txt('SEAMED', f.x, f.y - f.d.bh - 8, 14, '#5a96e0', 'center', 'body');
   if (f.webbed > 0) { cx.strokeStyle = 'rgba(194,42,74,.7)'; cx.lineWidth = 2; for (let i = -2; i <= 2; i++) { cx.beginPath(); cx.moveTo(f.x + i * 22, f.y - f.d.bh); cx.lineTo(f.x - i * 22, f.y); cx.stroke(); } }
   if (f.reversed > 0 && f.state !== 'ko') txt('⇄', f.x, f.y - f.d.bh - 40, 34, '#e8b86a');
@@ -3448,7 +3637,7 @@ function draw() {
   }
   for (const wl of G.walls) {
     const k = Math.min(1, wl.t / 20), col = wl.owner.d.color;
-    cx.globalAlpha = k; cx.fillStyle = col; cx.fillRect(wl.x - 12, GROUND - 260, 24, 260);
+    cx.globalAlpha = k; cx.fillStyle = wl.metal ? '#8a929c' : col; cx.fillRect(wl.x - 12, GROUND - 260, 24, 260);
     cx.fillStyle = 'rgba(0,0,0,.25)'; for (let y = GROUND - 250; y < GROUND; y += 26) cx.fillRect(wl.x - 12, y, 24, 6);
     cx.fillStyle = '#fff'; cx.globalAlpha = k * 0.35; cx.fillRect(wl.x - 8, GROUND - 255, 4, 250);
     for (let i = 0; i < wl.hp; i++) { cx.globalAlpha = k; cx.fillStyle = '#fff'; cx.fillRect(wl.x - 10 + i * 8, GROUND - 278, 6, 6); }
@@ -3509,6 +3698,8 @@ function draw() {
     if (p.kind === 'ball') { cx.fillStyle = '#1b1b1d'; cx.beginPath(); cx.arc(p.x, p.y, p.r, 0, 7); cx.fill(); cx.fillStyle = 'rgba(255,255,255,.25)'; cx.beginPath(); cx.arc(p.x - 7, p.y - 7, 7, 0, 7); cx.fill(); continue; }
     if (p.kind === 'eye') { cx.fillStyle = '#f4f8f8'; cx.beginPath(); cx.ellipse(p.x, p.y, p.r, p.r * 0.7, 0, 0, 7); cx.fill(); cx.fillStyle = '#2fc7d4'; cx.beginPath(); cx.arc(p.x + Math.sign(p.vx) * 3, p.y, p.r * 0.4, 0, 7); cx.fill(); continue; }
     if (p.kind === 'x25doll') { const im = IMG.clownx25 && IMG.clownx25.splitB; if (im && iw(im)) drawSprite(im, p.x, p.y + 60, 110, Math.sign(p.vx) || 1, { baseH: ih(im), rot: p.age * 0.3 }); continue; }
+    if (p.kind === 'holes') { cx.fillStyle = '#d8c8a8'; cx.beginPath(); cx.arc(p.x, p.y, p.r, 0, 7); cx.fill(); cx.fillStyle = '#2a1a1a'; for (let i = 0; i < 7; i++) { cx.beginPath(); cx.arc(p.x + Math.cos(i * 0.9) * p.r * 0.55, p.y + Math.sin(i * 1.7) * p.r * 0.55, 3.5, 0, 7); cx.fill(); } continue; }
+    if (p.kind === 'rebar') { cx.save(); cx.translate(p.x, p.y); cx.rotate(p.age * 0.4); cx.fillStyle = '#9098a0'; cx.fillRect(-34, -4, 68, 8); cx.fillStyle = '#5a6068'; for (let i = -30; i < 34; i += 10) cx.fillRect(i, -4, 3, 8); cx.restore(); continue; }
     if (p.kind === 'heart') { txt('♥', p.x, p.y, p.r * 2.4, '#ff5a8a', 'center', 'body'); continue; }
     if (p.kind === 'doll') { cx.fillStyle = '#e0a070'; cx.beginPath(); cx.arc(p.x, p.y - 8, 9, 0, 7); cx.fill(); cx.fillRect(p.x - 7, p.y, 14, 16); cx.strokeStyle = '#a77ae8'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(p.x - 14, p.y - 14); cx.lineTo(p.x + 14, p.y + 10); cx.stroke(); continue; }
     if (p.kind === 'web') { cx.strokeStyle = '#c22a4a'; cx.lineWidth = 2; for (let i = 0; i < 4; i++) { const an = i * Math.PI / 4 + p.age * 0.1; cx.beginPath(); cx.moveTo(p.x + Math.cos(an) * p.r, p.y + Math.sin(an) * p.r); cx.lineTo(p.x - Math.cos(an) * p.r, p.y - Math.sin(an) * p.r); cx.stroke(); } cx.beginPath(); cx.arc(p.x, p.y, p.r * 0.6, 0, 7); cx.stroke(); continue; }
@@ -3535,6 +3726,13 @@ function draw() {
       gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.6, 'rgba(60,30,140,.6)'); gr.addColorStop(1, 'rgba(60,30,140,0)');
       cx.fillStyle = gr; cx.beginPath(); cx.arc(e.x, e.y, r * 1.5, 0, 7); cx.fill();
       if (G.frame % 2 === 0) spark(e.x + rand(-260, 260), e.y + rand(-200, 200), '#8a6cff', 3, 16, e.x);
+    } else if (e.type === 'pit') {
+      cx.globalAlpha = Math.min(1, k * 2); cx.fillStyle = '#05080a'; cx.beginPath(); cx.ellipse(e.x, GROUND + 4, 80 * Math.min(1, (1 - k) * 4 + 0.2), 16, 0, 0, 7); cx.fill();
+      cx.strokeStyle = '#3fb8b0'; cx.lineWidth = 3; cx.stroke(); cx.globalAlpha = 1;
+    } else if (e.type === 'savefx') {
+      cx.globalAlpha = k; cx.strokeStyle = '#ff3fa0'; cx.lineWidth = 3; cx.strokeRect(e.x - 50 - (1 - k) * 30, e.y - 70 - (1 - k) * 30, 100 + (1 - k) * 60, 140 + (1 - k) * 60); txt('▣', e.x, e.y - 90, 30, '#ff3fa0'); cx.globalAlpha = 1;
+    } else if (e.type === 'staticfx') {
+      cx.globalAlpha = k * 0.6; for (let i = 0; i < 300; i++) { cx.fillStyle = Math.random() < 0.5 ? '#fff' : '#ff3fa0'; cx.fillRect(Math.random() * W, Math.random() * H, 3, 2); } cx.globalAlpha = 1;
     } else if (e.type === 'spiral') {
       cx.strokeStyle = `rgba(255,216,74,${k})`; cx.lineWidth = 4; cx.beginPath();
       for (let i = 0; i < 60; i++) { const an = i * 0.35 + (1 - k) * 6, r = i * 1.4 * (1.4 - k); cx.lineTo(e.x + Math.cos(an) * r, e.y + Math.sin(an) * r * 0.7); } cx.stroke();
