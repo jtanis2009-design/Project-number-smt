@@ -824,31 +824,6 @@ const ROSTER = {
       super: 'Cuts the air five times. Wherever the enemy is, the cuts find them.'
     }
   },
-  parda: {
-    name: 'Parda', id: '0120', type: 'Animalistic', ability: 'Parry', color: '#9fb0c4',
-    style: 'Counter fighter', stats: { hp: 3, pow: 3, spd: 3 },
-    blurb: 'A patchwork beast that waits for you to swing first. Every parry stores power for his Riposte.',
-    hp: 1040, walk: 4.6, jumpV: 17.5, drawH: 236, bw: 84, bh: 200, reach: 150,
-    meter: { name: 'PARRY', max: 3, pips: true },
-    parryChance: 0.07,
-    onParry(f) { f.meterV = Math.min(3, f.meterV + 1); },
-    aiFar() { return null; },
-    moves: {
-      light: { name: 'Patch Claw', s: 5, a: 4, r: 10, x: 15, y: -175, w: 125, h: 95, dmg: 44, stun: 17, kb: 5 },
-      heavy: { name: 'Riposte', s: 10, a: 5, r: 16, x: 10, y: -190, w: 145, h: 115, dmg: 50, stun: 22, kb: 10, heavy: true,
-        dyn: (a, f) => ({ dmg: 50 + 22 * f.meterV, shake: 3 + 3 * f.meterV }), onHit(f) { f.meterV = 0; } },
-      special: { name: 'Parry', s: 1, a: 0, r: 30, cd: 40, special: true,
-        frame(f, o, a) { if (a.t === 1) f.parry = 16; } },
-      super: { name: 'Parry Everything', s: 10, a: 0, r: 6, super: true,
-        frame(f, o, a) { if (a.t === 10) { f.parryAuto = 240; pop(f, 'PARRY EVERYTHING', '#ffffff'); } } }
-    },
-    moveText: {
-      passive: ['Parry', 'A parried hit does nothing to him and stuns the attacker; a parried shot flies back. Each parry adds 1 Parry (max 3). 7% of hits are parried anyway.'],
-      light: 'A quick claw.', heavy: 'Riposte gets much stronger for every stored Parry, then spends them.',
-      special: 'Raises his guard for a split second. Time it right as a hit lands.',
-      super: 'For 4 seconds he parries every hit and strikes back each time.'
-    }
-  },
   weepingangel: {
     name: 'Weeping Angel', id: '0046', type: 'Angel', ability: 'Do Not Look Away', color: '#e2e2f0',
     style: 'Statue', stats: { hp: 3, pow: 3, spd: 2 },
@@ -1726,6 +1701,76 @@ const ROSTER = {
       super: 'Two Become One: a huge two-handed slam. If he is split, the two forms fuse back together first (half health back).'
     }
   }
+,
+  maw: {
+    name: 'Maw', id: '0044', type: 'Anomaly', ability: 'Needy Spiral', color: '#ffd84a',
+    style: 'Instigator', stats: { hp: 4, pow: 3, spd: 2 },
+    blurb: "Containment Level High. Maw wants to be noticed. He plants lies in your head, never stops talking, snaps back at every hit, and Banana Chips appear in his pocket out of nowhere. Walker is his eternal enemy.",
+    hp: 1020, walk: 4.0, jumpV: 16.5, drawH: 232, bw: 90, bh: 205, reach: 150,
+    meter: { name: 'CHIPS', max: 5, pips: true },
+    passive(f, o) {
+      f.slow = 0; f.seamed = 0; if (f.frozen > 0 || f.asleep > 0) { f.frozen = 0; f.asleep = 0; f.lock = 0; }
+      if (f.spite > 0) f.spite--; if (f.feast > 0) f.feast--;
+      if (f.snapAt && G.frame >= f.snapAt) { f.snapAt = 0; if (o.state !== 'ko' && f.state !== 'ko' && Math.abs(o.x - f.x) < 240) { const d = f.spite > 0 ? 24 : 14; applyDmg(o, d); o.flash = 4; pop(o, 'SNAP -' + d, '#ffd84a'); burst(o.x, o.y - 120, '#ffd84a', 8); sfx('hit'); if (o.hp <= 0) doKO(o, f); } }
+    },
+    dmgMul: f => (1 + 0.04 * f.meterV + (f.meterV >= 5 ? 0.05 : 0)) * (G.p[f.side ^ 1].key === 'walker' ? 1.3 : 1) * (f.feast > 0 ? (f.feastFull ? 1.35 : 1.2) : 1),
+    reduce(f, dmg) { return Math.round(dmg * (1 - 0.025 * f.meterV) * (f.spite > 0 ? 0.8 : 1) * (f.feast > 0 ? 0.85 : 1)); },
+    onHurt(f, dmg, m) { const o = G.p[f.side ^ 1]; if (!m.super && !m.proj && Math.abs(o.x - f.x) < 240 && !f.snapAt && !(f.snapCd > G.frame)) { f.snapAt = G.frame + 8; f.snapCd = G.frame + 90; } if (f.meterV < 5 && Math.random() < 0.3) f.meterV++; },
+    aiFar(f) { return f.cd === 0 && Math.random() < 0.3 ? 'special' : null; },
+    moves: {
+      light: { name: 'Crowbar Swing', s: 6, a: 4, r: 11, x: 15, y: -180, w: 140, h: 95, dmg: 46, stun: 17, kb: 5,
+        onHit(f) { f.meterV = Math.min(5, f.meterV + (Math.random() < 0.35 ? 2 : 1)); } },
+      heavy: { name: 'Crowbar Smash', s: 14, a: 5, r: 20, x: 10, y: -210, w: 150, h: 150, dmg: 88, stun: 24, kb: 11, heavy: true },
+      special: { name: 'Needy Spiral', s: 12, a: 1, r: 18, cd: 180, special: true,
+        frame(f, o, a) {
+          if (a.t !== 12) return;
+          G.fx.push({ type: 'spiral', x: f.x + f.face * 120, y: f.y - 150, t: 26, max: 26 }); sfx('beam');
+          f.spite = 60; f.meterV = Math.min(5, f.meterV + 1); pop(f, 'SPITEFUL', '#ffd84a');
+          if (o.state !== 'ko' && Math.sign(o.x - f.x) === f.face && Math.abs(o.x - f.x) < 340 && Math.abs(o.y - f.y) < 200) {
+            const r = landHit(f, o, { dmg: 34, stun: 16, kb: 4, special: true });
+            if (r && r !== 'parry') { o.blur = 150; o.bleed = Math.max(o.bleed, 60); o.armorT = 0; o.buffNext = 0; o.evil = 0; o.seamed = 0; pop(o, 'LIES', '#ffd84a'); }
+          }
+        } },
+      super: { name: 'Banana Chip Feast', s: 16, a: 4, r: 24, x: 5, y: -215, w: 165, h: 160, dmg: 70, stun: 34, kb: 18, launch: 11, super: true, unblock: true,
+        start(f) { const c = f.meterV, h = Math.round(f.d.hp * 0.08 * c); f.hp = Math.min(f.d.hp, f.hp + h); if (h) pop(f, '+' + h, '#7dff9a'); f.feast = 300; f.feastFull = c >= 5; f.meterV = 0; pop(f, 'BANANA CHIP FEAST', '#ffd84a'); } }
+    },
+    moveText: {
+      passive: ['Banana Chips', 'When you hit him up close he snaps right back (once every 1.5 seconds), and sometimes finds a Banana Chip (max 5: +4% damage and 2.5% less damage taken each, +5% more with a full bag). He never stops talking: no Slow, Seam, freeze or sleep works on him. He hits Walker 30% harder.'],
+      light: 'Crowbar Swing: his signature crowbar. +1 Banana Chip, sometimes a whole new bag (+2).', heavy: 'Crowbar Smash: a big overhead swing.',
+      special: 'Needy Spiral: plants a lie in your head. You hit 12% weaker for 2.5 seconds and lose a little health, your boosts are talked away, and Maw turns Spiteful for 1 second (20% less damage, harder snap-backs).',
+      super: 'Banana Chip Feast: eats the bag (heals 8% per Chip, then +20% damage and 15% less damage taken for 5 seconds, +35% with a full bag), then a crowbar home run through blocks.'
+    }
+  },
+  reflux: {
+    name: 'Reflux', id: '0083', type: 'Demon', ability: 'Timestop', color: '#3fd99a',
+    style: 'Vampire Lord', stats: { hp: 4, pow: 3, spd: 3 },
+    blurb: 'An arrogant, tactical vampire who views himself as a god and loves toying with victims. Blood Sucking, Blood Freezing, Vampire Regeneration, and when he wants: Time Stop.',
+    hp: 1140, walk: 4.6, jumpV: 17, drawH: 236, bw: 92, bh: 205, reach: 150, atkFaceLeft: true,
+    meter: { name: 'BLOOD', max: 5, pips: true },
+    passive(f) { if (G.phase === 'fight' && f.state !== 'ko' && G.frame % 60 === 0) { const h = Math.round(f.d.hp * (0.004 + 0.002 * f.meterV)); f.hp = Math.min(f.d.hp, f.hp + h); } },
+    dmgMul: f => G.timestop && G.timestop.owner === f ? 0.7 : 1,
+    aiFar(f) { return f.cd === 0 && Math.random() < 0.3 ? 'special' : null; },
+    moves: {
+      light: { name: 'Claw Rake', s: 5, a: 4, r: 10, x: 15, y: -175, w: 135, h: 95, dmg: 46, stun: 17, kb: 5 },
+      heavy: { name: 'Blood Sucking', s: 11, a: 5, r: 18, x: 5, y: -190, w: 135, h: 120, dmg: 66, stun: 24, kb: 6, heavy: true,
+        dyn: (a, f) => f.biteX2 ? { dmg: 132 } : {},
+        onHit(f, o) {
+          const gain = o.slow > 0 ? 2 : 1; const d = f.biteX2 ? 132 : 66; f.biteX2 = false;
+          const h = Math.round(d * (0.25 + 0.08 * f.meterV)); f.hp = Math.min(f.d.hp, f.hp + h); pop(f, '+' + h, '#7dff9a');
+          f.meterV = Math.min(5, f.meterV + gain);
+        } },
+      special: { name: 'Blood Freezing', s: 12, a: 1, r: 18, cd: 70, special: true,
+        frame(f, o, a) { if (a.t === 12) { shoot(f, { dmg: 30, r: 20, vx: 12, y: -150, color: '#9fe8ff', kind: 'ice', onHit: (x, y) => { y.slow = Math.max(y.slow, 180); x.biteX2 = true; pop(y, 'BLOOD FROZEN', '#9fe8ff'); } }); sfx('beam'); } } },
+      super: { name: 'Time Stop', s: 10, a: 0, r: 6, super: true,
+        frame(f, o, a) { if (a.t === 10) { G.timestop = { owner: f, t: 130 }; const back = Math.round(Math.min(f.takenRecent || 0, f.d.hp * 0.15)); if (back) { f.hp = Math.min(f.d.hp, f.hp + back); pop(f, 'REWIND +' + back, '#7dff9a'); } f.meterV = Math.max(0, f.meterV - 3); pop(f, 'TIME STOP', '#3fd99a'); sfx('boom'); G.flash = { c: '#3fd99a', t: 10 }; } } }
+    },
+    moveText: {
+      passive: ['Vampire Regeneration', 'Reflux slowly heals, faster with more BLOOD (max 5). He only gets Blood by drinking it.'],
+      light: 'Claw Rake: a swipe of his green claws.', heavy: 'Blood Sucking: a bite that drinks back part of the damage. +1 Blood, +2 if the enemy is Slowed.',
+      special: 'Blood Freezing: a freezing shot that Slows the enemy and makes his next bite do double.',
+      super: 'Time Stop: everything stops except Reflux for 2 seconds (his hits do a bit less while time is stopped). His body rewinds a little of the damage he just took. Spends 3 Blood.'
+    }
+  }
 
 };
 const GAGS = ['Banana Peel', 'Cream Pie', 'Boxing Glove', 'Bomb', 'Anvil Drop'];
@@ -1738,7 +1783,7 @@ function loadImages() {
   for (const k of KEYS) {
     IMG[k] = {};
     const poses = [['idle', ''], ['atk', '_atk'], ['ko', '_ko'], ['block', '_block']];
-    if (ROSTER[k].rageImg) poses.push(['rage', '_rage']);
+    if (ROSTER[k].rageImg) poses.push(['rage', '_rage'], ['rageAtk', '_rage_atk'], ['rageKo', '_rage_ko']);
     if (ROSTER[k].splitImg) poses.push(['splitA', '_splita'], ['splitB', '_splitb']);
     for (const [slot, suf] of poses) {
       const im = new Image(); im.decoding = 'async'; im.src = `img/${k}${suf}.webp`;
@@ -1775,13 +1820,17 @@ const FAL_SKINS = {
   flick: [['Deep Flipside', 'hue-rotate(260deg) saturate(1.5) brightness(.85)'], ['Sea Rot', 'hue-rotate(150deg) saturate(1.4)']],
   sunburst: [['Blue Flame', 'hue-rotate(190deg) saturate(1.3)'], ['Witchfire', 'hue-rotate(80deg) saturate(1.3)']],
   walker: [['Frostbitten', 'hue-rotate(-20deg) saturate(.8) brightness(1.15)'], ['Bloodied Parka', 'hue-rotate(140deg) saturate(1.5)']],
+  maw: [['Ripe Banana', 'sepia(1) saturate(4) hue-rotate(10deg)'], ['Cold Spiral', 'hue-rotate(160deg) saturate(1.3)']],
+  reflux: [['Blood Moon', 'hue-rotate(-100deg) saturate(1.3)'], ['Pale Lord', 'hue-rotate(60deg) saturate(.5) brightness(1.2)']],
   uquna: [['Blood Hell', 'sepia(1) hue-rotate(-30deg) saturate(3)'], ['Negative', 'invert(1) hue-rotate(180deg)']],
   marrowline: [['Gunmetal', 'saturate(.35) brightness(1.15)'], ['Field Grey', 'sepia(.45) hue-rotate(45deg) saturate(.8)']]
 };
 const FAL_ART = {
   fuja: [['drawing', 'Horror Drawing']],
   radiant: [['drawing', 'Horror Drawing']],
-  eyianix: [['drawing', 'Horror Drawing']],
+  eyianix: [['drawing', 'Horror Drawing'], ['previous', 'Previous Sprite']],
+  maw: [['drawing', 'Horror Drawing']],
+  reflux: [['previous', 'Previous Sprite']],
   bearer: [['classic', 'Classic'], ['drawing', 'Horror Drawing']],
   renku: [['scribble', 'Scribble Original']],
   sunburst: [['drawing', 'Original Drawing']]
@@ -2011,6 +2060,7 @@ class Fighter {
     this.evil = 0; this.copying = false; this.inPool = null; this.lookAway = false;
     this.swallow = 0; this.reversed = 0; this.mirror = 0; this.spotted = 0; this.eyes = null; this.eyeT = 0;
     this.grey = 0; this.dolled = 0; this.webbed = 0; this.puppet = 0; this.puppeteer = null; this.tether = 0; this.tetherTo = null; this.lag = 0; this.lagState = null;
+    this.spite = 0; this.feast = 0; this.snapAt = 0; this.blur = 0; this.biteX2 = false; this.takenRecent = 0;
     this.split = false; this.splitUsed = false; this.holdHands = 0; this.dollOut = false;
     this.breach = 0; this.seamed = 0; this.parka = 0; this.stepT = 0;
     this.flip = 0; this.flipStore = 0; this.flipWas = false; this.takenRound = 0; this.heard = 0;
@@ -2019,7 +2069,7 @@ class Fighter {
   get grounded() { return this.y >= GROUND - 0.5 && this.vy >= 0; }
   box() { return { x: this.x - this.d.bw / 2, y: this.y - this.d.bh, w: this.d.bw, h: this.d.bh }; }
   walkSpeed() { return this.d.walk * (this.d.walkMul ? this.d.walkMul(this) : 1) * (this.slow > 0 ? 0.6 : 1) * (this.rage > 0 ? 1.3 : 1) * (G.hzFast > 0 ? 1.4 : 1); }
-  dmgMul() { return (this.d.dmgMul ? this.d.dmgMul(this) : 1) * (this.rage > 0 ? 1.45 : 1) * (this.buffNext > 0 ? 1.5 : 1) * (this.grey > 0 ? 0.85 : 1) * (this.seamed > 0 ? 0.85 : 1); }
+  dmgMul() { return (this.d.dmgMul ? this.d.dmgMul(this) : 1) * (this.rage > 0 ? 1.45 : 1) * (this.buffNext > 0 ? 1.5 : 1) * (this.grey > 0 ? 0.85 : 1) * (this.seamed > 0 ? 0.85 : 1) * (this.blur > 0 ? 0.88 : 1); }
   isBlocking() { return !(G.hzNoBlock > 0) && (this.state === 'block' || this.blockstun > 0) && this.grounded && !this.atk && this.hitstun <= 0; }
 }
 
@@ -2074,7 +2124,7 @@ function runMove(f, o) {
 }
 
 function applyDmg(d, dmg) {
-  d.takenRound = (d.takenRound || 0) + dmg;
+  d.takenRound = (d.takenRound || 0) + dmg; d.recentLog = d.recentLog || []; d.recentLog.push([G.frame, dmg]);
   d.hp = Math.max(0, d.hp - dmg);
   if (d.hp <= 0 && d.d.splitHp && !d.split && !d.splitUsed) {
     d.split = true; d.splitUsed = true; d.hp = d.d.splitHp; d.shown = d.hp; d.inv = 50; d.atk = null; d.meterV = 0;
@@ -2414,6 +2464,7 @@ function updateFighter(f, o) {
   if (!(f.lag > 0)) f.lagState = null;
   const I = f.lag > 0 ? lagInput(f) : f.inp;
   f.curInp = I;
+  if (f.recentLog) { while (f.recentLog.length && f.recentLog[0][0] < G.frame - 180) f.recentLog.shift(); f.takenRecent = f.recentLog.reduce((s2, x) => s2 + x[1], 0); }
   if (!f.atk) f.hidden = false;
   if (f.cd > 0) f.cd--;
   if (f.slow > 0) f.slow--;
@@ -2431,7 +2482,7 @@ function updateFighter(f, o) {
     if (f.burn % 30 === 0 && f.state !== 'ko') f.hp = Math.max(1, f.hp - 8);
     if (G.frame % 4 === 0) spark(f.x + rand(-30, 30), f.y - rand(20, f.d.bh), G.frame % 8 ? '#ff8a3a' : '#ffd23a', 4, 20, null, -3);
   }
-  for (const k of ['seal', 'claimed', 'armorT', 'parry', 'parryAuto', 'frozen', 'flat', 'buffNext', 'swallow', 'reversed', 'mirror', 'spotted', 'flip', 'seamed', 'grey', 'dolled', 'webbed', 'puppet', 'tether', 'lag', 'asleep', 'drowsy']) if (f[k] > 0) f[k]--;
+  for (const k of ['seal', 'claimed', 'armorT', 'parry', 'parryAuto', 'frozen', 'flat', 'buffNext', 'swallow', 'reversed', 'mirror', 'spotted', 'flip', 'seamed', 'blur', 'grey', 'dolled', 'webbed', 'puppet', 'tether', 'lag', 'asleep', 'drowsy']) if (f[k] > 0) f[k]--;
   if (f.drowsy > 0) f.slow = Math.max(f.slow, 2);
   if (f.rage > 0 && --f.rage === 0) { pop(f, 'MASK ON', '#e04a8a'); f.hitstun = Math.max(f.hitstun, 30); }
   if (f.soak > 0 && !f.inPool && ++f.soakT % 300 === 0) f.soak--;
@@ -2524,7 +2575,7 @@ function aiThink(f, o) {
     else { I.block = true; ai.t = 16; }
     return;
   }
-  const superRange = { radiant: 300, chaser: 900, ixis: 200, renku: 1400, lycion: 500, weepingangel: 1400, toon: 1400, copyright: 1400, fuja: 330, uquna: 1400, eyianix: 1400, bearer: 1400, marrowline: 1400, flick: 1400 }[f.key] ?? 1200;
+  const superRange = { reflux: 400, maw: 260, radiant: 300, chaser: 900, ixis: 200, renku: 1400, lycion: 500, weepingangel: 1400, toon: 1400, copyright: 1400, fuja: 330, uquna: 1400, eyianix: 1400, bearer: 1400, marrowline: 1400, flick: 1400 }[f.key] ?? 1200;
   const spec = f.d.moves.special;
   const canSpec = f.cd === 0 && (!spec.cond || spec.cond(f));
   if (f.sup >= 100 && dist < superRange && Math.random() < P.sup && (!['doommaster', 'glacier', 'tomb'].includes(f.key) || o.grounded) && (!['rainbowripper'].includes(f.key) || Math.sign(o.x - f.x) === f.face) && (f.key !== 'hemo' || Math.abs(o.y - f.y) < 60)) { press(I, 'super'); return; }
@@ -2558,7 +2609,7 @@ function startMatch() {
 function startRound() {
   for (const f of G.p) { f.reset(); }
   for (const i of IN) for (const a of ACTS) { i[a] = false; i.buf[a] = 0; }
-  G.projs = []; G.parts = []; G.pops = []; G.after = []; G.waves = []; G.rings = []; G.minions = []; G.beams = []; G.cuts = []; G.rifts = []; G.pools = []; G.traps = []; G.fx = []; G.dark = 0; G.imps = []; G.marks = []; G.mono = 0; G.walls = []; G.fields = []; G.hz = {}; G.hzp = []; G.tea = null; G.panels = null; G.directive = null; G.hzNoBlock = 0; G.hzFast = 0; for (const f of G.p) { f.lit = false; f.watched = 0; f.washed = false; }
+  G.projs = []; G.parts = []; G.pops = []; G.after = []; G.waves = []; G.rings = []; G.minions = []; G.beams = []; G.cuts = []; G.rifts = []; G.pools = []; G.traps = []; G.fx = []; G.dark = 0; G.imps = []; G.marks = []; G.mono = 0; G.walls = []; G.fields = []; G.hz = {}; G.hzp = []; G.tea = null; G.panels = null; G.directive = null; G.hzNoBlock = 0; G.hzFast = 0; G.timestop = null; for (const f of G.p) { f.lit = false; f.watched = 0; f.washed = false; }
   G.timer = 99; G.tick = 0; G.phase = 'intro'; G.introT = 120; G.banner = null; G.slow = 0; G.stop = 0;
   sfx('bell');
 }
@@ -2584,6 +2635,11 @@ function step() {
   if (G.mode === '1p') aiThink(G.p[1], G.p[0]);
   const [a, b] = G.p;
   const order = G.frame % 2 ? [a, b] : [b, a];
+  const TS = G.timestop;
+  if (TS) {
+    if (--TS.t <= 0 || TS.owner.state === 'ko' || G.phase !== 'fight') { G.timestop = null; sfx('bell'); }
+    else { updateFighter(TS.owner, G.p[TS.owner.side ^ 1]); pushApart(a, b); for (const p of G.parts) { p.x += p.vx; p.y += p.vy; p.vy += 0.3; p.life--; } G.parts = G.parts.filter(p => p.life > 0); for (const p of G.pops) { p.y -= 0.8; p.life--; } G.pops = G.pops.filter(p => p.life > 0); for (const i of IN) for (const k of ACTS) if (i.buf[k] > 0) i.buf[k]--; return; }
+  }
   for (const f of order) updateFighter(f, G.p[f.side ^ 1]);
   pushApart(a, b);
   updateProjs();
@@ -3169,15 +3225,17 @@ function drawSprite(img, x, y, h, face, opt = {}) {
 function drawFighter(f) {
   const im = skinSet(f.key, f.skin), baseH = ih(im.idle) || 600;
   let img = (f.rage > 0 && im.rage) ? im.rage : im.idle, o = { baseH };
-  const face = f.face * (f.d.faceLeft ? -1 : 1);
+  let face = f.face * (f.d.faceLeft ? -1 : 1);
   const t = G.frame;
   if (f.state === 'ko') {
-    if (iw(im.ko)) { img = im.ko; o.rot = f.grounded ? 0 : -f.face * 0.25; }
+    if (f.rage > 0 && im.rageKo && iw(im.rageKo)) { img = im.rageKo; o.rot = f.grounded ? 0 : -f.face * 0.25; }
+    else if (iw(im.ko)) { img = im.ko; o.rot = f.grounded ? 0 : -f.face * 0.25; }
     else { img = im.idle; o.rot = f.grounded ? -f.face * 0.12 : -f.face * 0.4; o.sy = f.grounded ? 0.42 : 0.8; o.sx = 1.12; o.tint = ['#000000', 0.4]; }
   } else if (f.atk) {
     const a = f.atk, m = a.m;
     const winding = a.t < (m.s || 0) && !(m.hold && a.phase);
     if (winding) { o.sx = 0.95; o.sy = 1.04; o.ox = -f.face * 8; }
+    else if (f.rage > 0 && im.rageAtk && iw(im.rageAtk)) { img = im.rageAtk; o.ox = f.face * 6; }
     else if (iw(im.atk)) { img = im.atk; o.ox = f.face * 6; if (f.rage > 0) o.tint = ['#ff2a6a', 0.3]; }
     else { o.ox = f.face * 14; o.rot = f.face * 0.16; o.sx = 1.06; o.sy = 0.97; }
     if (f.key === 'doommaster' && a.name === 'special' && winding) {
@@ -3222,6 +3280,9 @@ function drawFighter(f) {
   } else f._dh = 0;
   if (f.flip > 0) { const k = 'flick:inv'; if (!SKIN_CACHE[k]) { const ops = filterOps('invert(1)'); SKIN_CACHE[k] = {}; for (const sl in IMG[f.key]) SKIN_CACHE[k][sl] = recolor(IMG[f.key][sl], ops); } const inv = SKIN_CACHE[k]; img = img === im.atk ? inv.atk : img === im.ko ? inv.ko : inv.idle; o.alpha = 0.2 + 0.06 * Math.sin(t * 0.3); o.tint = null; }
   if (f.holdHands > 0 && !o.tint) o.tint = ['#f06a6a', 0.25 + 0.1 * Math.sin(t * 0.5)];
+  if (f.d.atkFaceLeft && img === im.atk) face = -face;
+  if (f.spite > 0 && !o.tint) o.tint = ['#ffd84a', 0.2 + 0.1 * Math.sin(t * 0.6)];
+  if (f.blur > 0 && !o.tint) o.tint = ['#b8a040', 0.25];
   drawSprite(img, f.x, f.y, f._dh || f.d.drawH, face, o);
   if (f.key === 'eyianix' && f.state !== 'ko') for (let i = 0; i < (f.eyes || 0); i++) {
     const e = eyePos(f, i, 3);
@@ -3474,6 +3535,9 @@ function draw() {
       gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.6, 'rgba(60,30,140,.6)'); gr.addColorStop(1, 'rgba(60,30,140,0)');
       cx.fillStyle = gr; cx.beginPath(); cx.arc(e.x, e.y, r * 1.5, 0, 7); cx.fill();
       if (G.frame % 2 === 0) spark(e.x + rand(-260, 260), e.y + rand(-200, 200), '#8a6cff', 3, 16, e.x);
+    } else if (e.type === 'spiral') {
+      cx.strokeStyle = `rgba(255,216,74,${k})`; cx.lineWidth = 4; cx.beginPath();
+      for (let i = 0; i < 60; i++) { const an = i * 0.35 + (1 - k) * 6, r = i * 1.4 * (1.4 - k); cx.lineTo(e.x + Math.cos(an) * r, e.y + Math.sin(an) * r * 0.7); } cx.stroke();
     } else if (e.type === 'maw') {
       cx.globalAlpha = k; cx.fillStyle = '#000'; cx.beginPath(); cx.ellipse(e.x, e.y, 30 + (1 - k) * 40, 22 + (1 - k) * 30, 0, 0, 7); cx.fill();
       cx.strokeStyle = '#e8b86a'; cx.lineWidth = 3; for (let i = 0; i < 3; i++) { cx.beginPath(); cx.ellipse(e.x, e.y, 40 + i * 40 * (1 - k), 30 + i * 30 * (1 - k), 0, 0, 7); cx.stroke(); } cx.globalAlpha = 1;
@@ -3515,6 +3579,13 @@ function draw() {
     cx.globalAlpha = Math.min(1, e.t / 10) * 0.85; cx.fillStyle = '#1c3fa8'; cx.fillRect(0, 0, W, H); cx.globalAlpha = 1;
     txt('FATAL ERROR 0x0050', W / 2, H / 2 - 30, 54, '#ffffff', 'center', 'body', false);
     txt('DIGITAL DEATH  ·  YOUR SUPER BAR HAS BEEN DELETED', W / 2, H / 2 + 26, 22, '#c8d6ff', 'center', 'body', false);
+  }
+  if (G.timestop) {
+    cx.globalCompositeOperation = 'saturation'; cx.fillStyle = '#808080'; cx.fillRect(0, 0, W, H); cx.globalCompositeOperation = 'source-over';
+    cx.fillStyle = 'rgba(40,120,90,.18)'; cx.fillRect(0, 0, W, H);
+    drawFighter(G.timestop.owner);
+    const k = G.timestop.t / 130; cx.strokeStyle = '#3fd99a'; cx.lineWidth = 6; cx.beginPath(); cx.arc(W / 2, 170, 46, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); cx.stroke();
+    txt('TIME STOP', W / 2, 240, 30, '#3fd99a', 'center', 'display');
   }
   if (G.mono > 0) { cx.globalCompositeOperation = 'saturation'; cx.fillStyle = '#808080'; cx.fillRect(0, 0, W, H); cx.globalCompositeOperation = 'source-over'; }
   if (G.dark > 0) { cx.fillStyle = `rgba(0,0,0,${Math.min(0.96, G.dark / 6)})`; cx.fillRect(0, 0, W, H); }
