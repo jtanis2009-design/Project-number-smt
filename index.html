@@ -1737,7 +1737,7 @@ function loadImages() {
   const jobs = [];
   for (const k of KEYS) {
     IMG[k] = {};
-    const poses = [['idle', ''], ['atk', '_atk'], ['ko', '_ko']];
+    const poses = [['idle', ''], ['atk', '_atk'], ['ko', '_ko'], ['block', '_block']];
     if (ROSTER[k].rageImg) poses.push(['rage', '_rage']);
     if (ROSTER[k].splitImg) poses.push(['splitA', '_splita'], ['splitB', '_splitb']);
     for (const [slot, suf] of poses) {
@@ -3190,7 +3190,7 @@ function drawFighter(f) {
   } else if (f.state === 'hit' || f.lock > 0) {
     o.rot = -f.face * 0.12; o.ox = rand(-3, 3);
   } else if (f.state === 'block') {
-    o.sy = 0.97;
+    if (im.block && iw(im.block)) img = im.block; else o.sy = 0.97;
   } else if (f.state === 'walk') {
     o.oy = -Math.abs(Math.sin(t * 0.25)) * 5; o.rot = f.face * 0.035;
   } else if (!f.grounded) {

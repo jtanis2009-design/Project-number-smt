@@ -36,6 +36,9 @@ Open `index.html` in a browser. It needs the `img/` folder next to it.
 - Pause (Esc or P) shows both fighters' move lists and the stage hazard.
 - The fight screen uses the same containment-terminal look as the select screen.
 
+- Block poses: save `img/<key>_block.webp` and the fighter uses it while blocking (so far: Uquna,
+  Chaser, Hemo, Glitch). Colour skins recolour it too.
+
 ## Controls
 | | Player 1 | Player 2 |
 |---|---|---|
