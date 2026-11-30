@@ -18,7 +18,10 @@ Open `index.html` in a browser. It needs the `img/` folder next to it.
 - Skins come from FAL125: every fighter has its two named FAL125 recolours (for example Radiant's
   Hazard Yellow and Fallout Pink). Fuja, Radiant, Eyianix, Bearer and Renku also have their drawn
   FAL125 art skins (Horror Drawing, Scribble Original, Classic) in `img/skin_*.webp`.
-- 11 stages, one for each FAL125 world (The Broadcast is Freedom at a Price): Containment Hall B, The Showroom (Experimental Ringer),
+- 14 stages: one for each FAL125 world (The Broadcast is Freedom at a Price), plus Hide and Bleed,
+  Skinwalker's Paradise and Hot Touch from the elimination games. Every stage has its own music
+  (synthesised in the browser) and its own hazard (turn hazards on or off with H on the select screen).
+  The first 11: Containment Hall B, The Showroom (Experimental Ringer),
   Sewer Network, The Perimeter Fence (Beyond the Facility), The Safe Haven, Something Isn't Right,
   The Altar (The Cult), The Tape (The Climax), The Big Top (Clown's Massacre) and The Casino Floor.
   Pick one on the select screen (Q / E or the arrows), or leave it on Random.
@@ -29,6 +32,9 @@ Open `index.html` in a browser. It needs the `img/` folder next to it.
   when they attack and flattens them when knocked out. To give them real poses, save
   `img/<key>_atk.webp` and `img/<key>_ko.webp` (keys: fuja, flick, eyianix, bearer); the game
   uses them automatically.
+
+- Pause (Esc or P) shows both fighters' move lists and the stage hazard.
+- The fight screen uses the same containment-terminal look as the select screen.
 
 ## Controls
 | | Player 1 | Player 2 |
