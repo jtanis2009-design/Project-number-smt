@@ -43,6 +43,12 @@ Open `index.html` in a browser. It needs the `img/` folder next to it.
 - Block poses: save `img/<key>_block.webp` and the fighter uses it while blocking (so far: Uquna,
   Chaser, Hemo, Glitch). Colour skins recolour it too.
 
+- Main menu: Arcade, Versus COM, 2 Players, How to play, with a rotating featured subject.
+- Arcade: pick a fighter, then 8 fights with rising difficulty on different stages; the last is your
+  own fighter's Alternate on The Tape. Continues retry the same fight. Best clear is remembered.
+- Pose sizes are measured when the game loads, so attack, knockout, block and drawn-skin pictures
+  match the size of the standing sprite automatically.
+
 ## Controls
 | | Player 1 | Player 2 |
 |---|---|---|
