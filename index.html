@@ -3947,6 +3947,7 @@ function showScreen(id) {
   window.scrollTo(0, 0);
 }
 function showGame() {
+  for (const sc of SCREENS) $('#' + sc).hidden = true;
   $('#menus').hidden = true; $('#game').hidden = false; $('#pause').hidden = true; G.paused = false;
   $('#pad').hidden = !isTouch; if (isTouch) buildPad();
   $('#keys').hidden = isTouch; $('#keys').innerHTML = keyRows(G.mode);
@@ -4043,7 +4044,7 @@ function ttBest() { let b = null; try { b = JSON.parse(localStorage.getItem('fc_
 ttStrip(); ttMenu(0); TT.feat = Math.floor(Math.random() * KEYS.length); ttFeature(TT.feat); ttBest();
 setInterval(() => { if (!$('#title-screen').hidden) ttFeature(++TT.feat); const c = $('#tt-clock'); if (c) c.textContent = new Date().toTimeString().slice(0, 8) + ' · ' + KEYS.length + ' SUBJECTS · ' + STAGES.length + ' SITES'; }, 4000);
 addEventListener('keydown', e => {
-  if ($('#title-screen').hidden || e.repeat) return;
+  if ($('#title-screen').hidden || !$('#game').hidden || e.repeat || e.metaKey || e.ctrlKey) return;
   if (['KeyW', 'ArrowUp'].includes(e.code)) { ttMenu(TT.i - 1); tone(520, 560, 0.04, 'square', 0.03); }
   else if (['KeyS', 'ArrowDown'].includes(e.code)) { ttMenu(TT.i + 1); tone(520, 560, 0.04, 'square', 0.03); }
   else if (['KeyJ', 'Enter', 'Space', 'NumpadEnter'].includes(e.code)) ttGo(document.querySelectorAll('.tt-item')[TT.i].dataset.act);
@@ -4221,7 +4222,7 @@ $('#sel-moves').onclick = () => toggleMoves();
 $('#sel-random').onclick = () => { audioInit(); const s = G.picks[0] == null ? 0 : G.picks[1] == null ? 1 : -1; if (s === 1) SEL.ready[0] = true; selRandom(s); };
 $('#sel-fight').onclick = () => { if (G.arcade && G.picks[0]) { SEL.ready[0] = true; arcadeStart(); return; } if (!(G.picks[0] && G.picks[1])) return; SEL.ready = [true, true]; audioInit(); clearTimeout(startTimer); showGame(); };
 addEventListener('keydown', e => {
-  if ($('#select-screen').hidden || !$('#game').hidden || e.repeat) return;
+  if ($('#select-screen').hidden || !$('#game').hidden || e.repeat || e.metaKey || e.ctrlKey) return;
   if (!$('#moves-pop').hidden) { if (['Escape', 'KeyL', 'Slash', 'Enter', 'Space', 'KeyJ'].includes(e.code)) { toggleMoves(false); e.preventDefault(); } return; }
   const two = G.mode === '2p', me = two ? 0 : slotCtl();
   const D1 = { KeyA: [-1, 0], KeyD: [1, 0], KeyW: [0, -1], KeyS: [0, 1] }, D2 = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -4263,7 +4264,7 @@ $('#btn-pause').onclick = () => setPause(!G.paused);
 $('#p-resume').onclick = () => setPause(false);
 $('#p-restart').onclick = () => { setPause(false); startMatch(); };
 $('#p-quit').onclick = () => { setPause(false); showScreen('title-screen'); };
-addEventListener('keydown', e => { if ($('#ladder-screen').hidden || e.repeat) return; if (['KeyJ', 'Enter', 'Space'].includes(e.code) && $('#ld-go')) { e.preventDefault(); e.stopImmediatePropagation(); $('#ld-go').click(); } else if (['KeyK', 'Escape'].includes(e.code)) { e.preventDefault(); showScreen('title-screen'); } });
+addEventListener('keydown', e => { if ($('#ladder-screen').hidden || !$('#game').hidden || e.repeat || e.metaKey || e.ctrlKey) return; if (['KeyJ', 'Enter', 'Space'].includes(e.code) && $('#ld-go')) { e.preventDefault(); e.stopImmediatePropagation(); $('#ld-go').click(); } else if (['KeyK', 'Escape'].includes(e.code)) { e.preventDefault(); showScreen('title-screen'); } });
 function setMute(on) { Snd.on = on; setTimeout(musicVol, 0); $('#btn-mute').textContent = on ? 'Sound on' : 'Sound off'; try { localStorage.setItem('fc_mute', on ? '0' : '1'); } catch (e) {} }
 $('#btn-mute').onclick = () => { audioInit(); setMute(!Snd.on); };
 setMute(Snd.on);
@@ -4271,7 +4272,7 @@ setMute(Snd.on);
 /* keyboard */
 const GAME_KEYS = new Set([...Object.keys(KEYMAP1), ...Object.keys(KEYMAP2), 'Space']);
 addEventListener('keydown', e => {
-  if ($('#game').hidden) return;
+  if ($('#game').hidden || e.metaKey || e.ctrlKey) return;
   if (e.code === 'Escape' || e.code === 'KeyP') { setPause(!G.paused); e.preventDefault(); return; }
   if (e.code === 'KeyM') { setMute(!Snd.on); return; }
   if (GAME_KEYS.has(e.code)) e.preventDefault();
