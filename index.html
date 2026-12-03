@@ -411,6 +411,7 @@ body.touch .kc[data-kb]{display:none}
           <button class="tt-item" data-act="arcade"><b>Arcade</b><small>Eight fights. The last one is not who you think.</small></button>
           <button class="tt-item" data-act="1p"><b>Versus COM</b><small>One fight against the computer</small></button>
           <button class="tt-item" data-act="2p"><b>2 Players</b><small>Two people, one keyboard or one screen</small></button>
+          <button class="tt-item" data-act="training"><b>Training</b><small>A dummy that stands still. Test anything you want.</small></button>
           <button class="tt-item" data-act="help"><b>How to play</b><small>Controls and every fighter's moves</small></button>
         </nav>
         <div class="tt-diff" role="group" aria-label="Computer difficulty">
@@ -568,6 +569,9 @@ body.touch .kc[data-kb]{display:none}
     <div class="hud-btns">
       <button class="icon-btn" id="btn-mute" aria-label="Sound on or off">Sound on</button>
       <button class="icon-btn" id="btn-pause">Pause</button>
+      <button class="icon-btn tr-btn" id="tr-dummy" hidden>Dummy</button>
+      <button class="icon-btn tr-btn" id="tr-super" hidden>Super</button>
+      <button class="icon-btn tr-btn" id="tr-reset" hidden>Reset</button>
     </div>
     <div id="pause" hidden>
       <div class="pz-card">
@@ -2418,7 +2422,8 @@ function runMove(f, o) {
 }
 
 function applyDmg(d, dmg) {
-  d.takenRound = (d.takenRound || 0) + dmg; d.recentLog = d.recentLog || []; d.recentLog.push([G.frame, dmg]);
+  d.takenRound = (d.takenRound || 0) + dmg; d.lastHurtF = G.frame;
+  if (G.training && d.side === 1) { const T = G.training; T.last = dmg; T.combo = (T.comboT > 0 ? T.combo : 0) + dmg; T.comboT = 50; T.best = Math.max(T.best, T.combo); T.total += dmg; } d.recentLog = d.recentLog || []; d.recentLog.push([G.frame, dmg]);
   d.hp = Math.max(0, d.hp - dmg);
   if (d.hp <= 0 && d.d.splitHp && !d.split && !d.splitUsed) {
     d.split = true; d.splitUsed = true; d.hp = d.d.splitHp; d.shown = d.hp; d.inv = 50; d.atk = null; d.meterV = 0;
@@ -2523,6 +2528,7 @@ function landHit(a, d, m) {
 }
 
 function doKO(d, a) {
+  if (G.training) { d.hp = d.split ? d.d.splitHp : d.d.hp; d.shown = d.hp; d.state = 'idle'; d.inv = 30; pop(d, 'K.O. · RESET', '#7fe0c8'); sfx('ko'); shake(10); return; }
   d.state = 'ko'; d.hp = 0; d.atk = null; d.lock = 0; d.hitstun = 0; d.vx = a.face * 9; d.vy = -12;
   G.slow = 70; G.stop = 18; shake(16); sfx('ko');
   if (G.phase === 'fight') endRound(a.side, 'K.O.');
@@ -2846,6 +2852,7 @@ function pushApart(a, b) {
 /* ---------------- Computer player ---------------- */
 function aiThink(f, o) {
   const P = DIFF[G.diff], I = f.inp;
+  if (G.training) { for (const k of ACTS) I[k] = false; I.block = G.training.dummy === 1; if (G.training.dummy === 2 && f.grounded && G.frame % 70 === 0) press(I, 'up'); return; }
   const ai = f.ai || (f.ai = { t: 0, follow: null });
   if (G.phase !== 'fight') { for (const k of ACTS) I[k] = false; return; }
   // follow-up after a light hit
@@ -2941,7 +2948,7 @@ function step() {
   updateMinions();
   updatePools();
   updateImps(); updateMarks(); updateFields();
-  if (G.phase === 'fight') updateHazards();
+  if (G.phase === 'fight' && !G.training) updateHazards();
   if (G.mono > 0) G.mono--;
   for (const x of G.fx) x.t--; G.fx = G.fx.filter(x => x.t > 0);
   if (G.dark > 0) G.dark--;
@@ -2958,7 +2965,11 @@ function step() {
 
   if (G.phase === 'intro') { if (--G.introT <= 0) G.phase = 'fight'; }
   else if (G.phase === 'fight') {
-    if (++G.tick % 60 === 0 && G.timer > 0) {
+    if (G.training) {
+      G.tick++; const T = G.training; if (T.comboT > 0) T.comboT--;
+      for (const f of G.p) { if (f.state !== 'ko' && G.frame - (f.lastHurtF || 0) > 120) { const mx = f.split ? f.d.splitHp : f.d.hp; f.hp = Math.min(mx, f.hp + mx * 0.04); } }
+      if (T.inf) { G.p[0].sup = 100; G.p[0].cd = Math.min(G.p[0].cd, 20); }
+    } else if (++G.tick % 60 === 0 && G.timer > 0) {
       G.timer--;
       if (G.timer === 0) {
         const pa = a.hp / a.d.hp, pb = b.hp / b.d.hp;
@@ -3647,7 +3658,7 @@ function drawHUD() {
     cx.strokeStyle = 'rgba(127,224,200,.35)'; cx.lineWidth = 1; cx.strokeRect(x0 - 8.5, y0 - 22.5, w + 17, h + 65);
     cx.fillStyle = pc; cx.fillRect(left ? x0 - 8 : x0 + w + 4, y0 - 22, 4, h + 64);
     // top line: player tag + ID
-    txt((f.side ? (G.mode === '1p' ? 'COM' : 'PLAYER 2') : 'PLAYER 1') + '  ·  SUBJECT ' + f.d.id, left ? x0 : x0 + w, y0 - 11, 13, pc, left ? 'left' : 'right', 'mono', false);
+    txt((f.side ? (G.training ? 'DUMMY' : G.mode === '1p' ? 'COM' : 'PLAYER 2') : 'PLAYER 1') + '  ·  SUBJECT ' + f.d.id, left ? x0 : x0 + w, y0 - 11, 13, pc, left ? 'left' : 'right', 'mono', false);
     // HP bar (segmented)
     cx.fillStyle = '#1a0c0e'; cx.fillRect(x0, y0, w, h);
     const mx = f.split ? f.d.splitHp : f.d.hp, sw = w * clamp(f.shown / mx, 0, 1), hw = w * clamp(f.hp / mx, 0, 1), pct = f.hp / mx;
@@ -3698,11 +3709,19 @@ function drawHUD() {
   const tx = W / 2;
   cx.fillStyle = 'rgba(6,10,11,.9)'; cx.beginPath(); cx.moveTo(tx - 54, 8); cx.lineTo(tx + 54, 8); cx.lineTo(tx + 46, 86); cx.lineTo(tx - 46, 86); cx.closePath(); cx.fill();
   cx.strokeStyle = HZ; cx.lineWidth = 2; cx.stroke();
+  if (G.training) {
+    txt('∞', tx, 44, 48, '#f4f6f5', 'center', 'display', false);
+    const T = G.training, px = W / 2 - 170, py = 122;
+    cx.fillStyle = 'rgba(6,10,11,.82)'; cx.fillRect(px, py, 340, 70); cx.strokeStyle = 'rgba(127,224,200,.35)'; cx.lineWidth = 1; cx.strokeRect(px + .5, py + .5, 339, 69);
+    txt('TRAINING', px + 10, py + 14, 12, '#f2b705', 'left', 'mono', false);
+    txt(`LAST HIT ${T.last}   COMBO ${T.comboT > 0 ? T.combo : 0}   BEST ${T.best}`, px + 10, py + 34, 13, '#f4f6f5', 'left', 'mono', false);
+    txt(`[1] DUMMY: ${['STAND', 'BLOCK', 'JUMP'][T.dummy]}   [2] SUPER: ${T.inf ? '∞' : 'NORMAL'}   [3] RESET`, px + 10, py + 54, 11, '#7fe0c8', 'left', 'mono', false);
+  } else
   txt(String(G.timer).padStart(2, '0'), tx, 44, 44, G.timer <= 10 ? (G.frame % 30 < 15 ? '#e0343c' : '#ff8a8a') : '#f4f6f5', 'center', 'display', false);
-  txt('ROUND ' + G.round, tx, 74, 12, TEAL, 'center', 'mono', false);
+  txt(G.training ? 'TRAINING' : 'ROUND ' + G.round, tx, 74, 12, TEAL, 'center', 'mono', false);
   // stage tag
   const st = STAGES.find(s => s.id === G.stageId), hz = G.hazOn && HAZARDS[G.stageId];
-  if (st) txt(st.name.toUpperCase() + (hz ? '  ·  HAZARD: ' + hz.name.toUpperCase() : ''), tx, H - 14, 11, 'rgba(168,200,192,.7)', 'center', 'mono', false);
+  if (st) txt(st.name.toUpperCase() + (hz && !G.training ? '  ·  HAZARD: ' + hz.name.toUpperCase() : ''), tx, H - 14, 11, 'rgba(168,200,192,.7)', 'center', 'mono', false);
 }
 
 function draw() {
@@ -3888,7 +3907,7 @@ function draw() {
   for (const r of G.rings) { const k = r.t / 24; cx.strokeStyle = r.color; cx.globalAlpha = 1 - k; cx.lineWidth = 14 * (1 - k) + 2; cx.beginPath(); cx.arc(r.x, r.y, r.r * (0.3 + 0.7 * k), 0, 7); cx.stroke(); cx.globalAlpha = 1; }
   for (const p of G.parts) { cx.globalAlpha = p.life / p.max; cx.fillStyle = p.color; cx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size); }
   cx.globalAlpha = 1;
-  drawHazards();
+  if (!G.training) drawHazards();
   for (const p of G.pops) { cx.globalAlpha = Math.min(1, p.life / 20); txt(p.text, p.x, p.y, 26, p.color); }
   cx.globalAlpha = 1;
   STG.fg && STG.fg(cx, G.frame);
@@ -3947,7 +3966,7 @@ function showScreen(id) {
   running = false; G.phase = 'menu';
   $('#game').hidden = true; $('#menus').hidden = false;
   for (const s of SCREENS) $('#' + s).hidden = s !== id;
-  if (id === 'title-screen') { if (G.arcade && G.arcade.baseDiff) G.diff = G.arcade.baseDiff; G.arcade = null; ttBest(); }
+  if (id === 'title-screen') { G.training = null; if (G.arcade && G.arcade.baseDiff) G.diff = G.arcade.baseDiff; G.arcade = null; ttBest(); }
   Music.duck = false; musicStart('menu');
   window.scrollTo(0, 0);
 }
@@ -3957,9 +3976,28 @@ function showGame() {
   $('#pad').hidden = !isTouch; if (isTouch) buildPad();
   $('#keys').hidden = isTouch; $('#keys').innerHTML = keyRows(G.mode);
   fit();
-  startMatch();
+  startMatch(); trainBtns();
+  if (G.training) { G.phase = 'fight'; G.introT = 0; }
   if (!running) { running = true; last = 0; acc = 0; requestAnimationFrame(loop); }
 }
+/* ---------------- Training ---------------- */
+function trainKey(c) {
+  const T = G.training; if (!T) return;
+  if (c === 'Digit1') { T.dummy = (T.dummy + 1) % 3; pop(G.p[1], 'DUMMY: ' + ['STAND', 'BLOCK', 'JUMP'][T.dummy], '#7fe0c8'); }
+  else if (c === 'Digit2') { T.inf = !T.inf; if (!T.inf) G.p[0].sup = 0; pop(G.p[0], 'SUPER: ' + (T.inf ? '∞' : 'NORMAL'), '#f2b705'); }
+  else { const keep = { ...T }; startMatch(); G.training = Object.assign(keep, { last: 0, combo: 0, best: 0, total: 0, comboT: 0 }); G.phase = 'fight'; G.introT = 0; }
+  tone(700, 760, 0.04, 'square', 0.03); trainBtns();
+}
+function trainBtns() {
+  for (const b of document.querySelectorAll('.tr-btn')) b.hidden = !G.training;
+  if (!G.training) return;
+  $('#tr-dummy').textContent = 'Dummy: ' + ['Stand', 'Block', 'Jump'][G.training.dummy];
+  $('#tr-super').textContent = 'Super: ' + (G.training.inf ? '∞' : 'Normal');
+}
+$('#tr-dummy').onclick = () => trainKey('Digit1');
+$('#tr-super').onclick = () => trainKey('Digit2');
+$('#tr-reset').onclick = () => trainKey('Digit3');
+
 /* ---------------- Arcade ---------------- */
 function arcadeStart() {
   const me = G.picks[0], pool = KEYS.filter(k => k !== me).sort(() => Math.random() - 0.5).slice(0, 7);
@@ -4040,8 +4078,9 @@ function ttFeature(n) {
 function ttMenu(i) { const items = [...document.querySelectorAll('.tt-item')]; TT.i = (i + items.length) % items.length; items.forEach((b, j) => b.classList.toggle('on', j === TT.i)); }
 function ttGo(act) {
   audioInit();
-  if (act === 'arcade') { G.mode = '1p'; G.arcade = { pending: true }; openSelect(); }
-  else if (act === '1p' || act === '2p') { G.arcade = null; G.mode = act; openSelect(); }
+  if (act === 'arcade') { G.training = null; G.mode = '1p'; G.arcade = { pending: true }; openSelect(); }
+  else if (act === '1p' || act === '2p') { G.arcade = null; G.training = null; G.mode = act; openSelect(); }
+  else if (act === 'training') { G.arcade = null; G.training = { dummy: 0, inf: true, last: 0, combo: 0, best: 0, total: 0, comboT: 0 }; G.mode = '1p'; openSelect(); }
   else showScreen('help-screen');
 }
 for (const b of document.querySelectorAll('.tt-item')) { b.onclick = () => ttGo(b.dataset.act); b.onmouseenter = () => ttMenu([...document.querySelectorAll('.tt-item')].indexOf(b)); }
@@ -4082,8 +4121,8 @@ function slotBrowsing(s) { return G.picks[s] == null && (G.mode === '2p' || s ==
 function openSelect() {
   G.picks = [null, null]; G.skins = [0, 0]; SEL.ready = [false, false]; SEL.cur = [0, KEYS.length - 1]; SEL.shown = [null, null];
   document.body.classList.toggle('touch', isTouch);
-  $('#who1').textContent = G.arcade ? 'OPPONENTS' : G.mode === '1p' ? 'COM' : 'PLAYER 2';
-  $('#sel-top-r').textContent = G.arcade ? `ARCADE · ${G.diff.toUpperCase()}` : G.mode === '1p' ? `1 PLAYER · COM ${G.diff.toUpperCase()}` : '2 PLAYERS';
+  $('#who1').textContent = G.training ? 'DUMMY' : G.arcade ? 'OPPONENTS' : G.mode === '1p' ? 'COM' : 'PLAYER 2';
+  $('#sel-top-r').textContent = G.training ? 'TRAINING · PICK YOU, THEN THE DUMMY' : G.arcade ? `ARCADE · ${G.diff.toUpperCase()}` : G.mode === '1p' ? `1 PLAYER · COM ${G.diff.toUpperCase()}` : '2 PLAYERS';
   $('#lg-hint').innerHTML = isTouch ? '' : G.mode === '2p'
     ? 'P1: <b>A D W S</b> move · <b>J</b> pick · <b>K</b> back &nbsp;|&nbsp; P2: <b>arrows</b> · <b>,</b> pick · <b>.</b> back &nbsp;|&nbsp; <b>Q E</b> stage · <b>H</b> hazards'
     : '<b>A D W S</b> or <b>arrows</b> move · <b>J</b> or <b>Enter</b> pick · then <b>A D</b> colour · <b>Q E</b> stage · <b>H</b> hazards';
@@ -4280,6 +4319,7 @@ addEventListener('keydown', e => {
   if ($('#game').hidden || e.metaKey || e.ctrlKey) return;
   if (e.code === 'Escape' || e.code === 'KeyP') { setPause(!G.paused); e.preventDefault(); return; }
   if (e.code === 'KeyM') { setMute(!Snd.on); return; }
+  if (G.training && ['Digit1', 'Digit2', 'Digit3'].includes(e.code)) { trainKey(e.code); e.preventDefault(); return; }
   if (GAME_KEYS.has(e.code)) e.preventDefault();
   if (e.repeat) return;
   audioInit();

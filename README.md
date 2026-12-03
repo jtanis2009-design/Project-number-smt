@@ -49,6 +49,10 @@ Open `index.html` in a browser. It needs the `img/` folder next to it.
 - Pose sizes are measured when the game loads, so attack, knockout, block and drawn-skin pictures
   match the size of the standing sprite automatically.
 
+- Training: pick your fighter and a dummy. The dummy never moves or attacks; it can be set to Stand,
+  Block or Jump (key 1). Infinite super (key 2), reset (key 3), no timer, no hazards, health refills,
+  and a panel shows last hit, combo damage and best combo.
+
 ## Controls
 | | Player 1 | Player 2 |
 |---|---|---|
